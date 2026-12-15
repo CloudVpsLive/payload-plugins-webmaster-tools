@@ -1,218 +1,105 @@
-# Payload Plugin Template
+# Payload Plugin Webmaster Tools
 
-A template repo to create a [Payload CMS](https://payloadcms.com) plugin.
+**By [cloudvps.live](https://cloudvps.live)** · Free and open source · MIT license
 
-Payload is built with a robust infrastructure intended to support Plugins with ease. This provides a simple, modular, and reusable way for developers to extend the core capabilities of Payload.
+Verify your site with search engines and add analytics to it, straight from the [Payload CMS](https://payloadcms.com) admin panel. No code changes needed to add or rotate a tag: paste the code, save, and your site picks it up.
 
-To build your own Payload plugin, all you need is:
+## Features
 
-- An understanding of the basic Payload concepts
-- And some JavaScript/Typescript experience
+| Collection | Group | What it does |
+| --- | --- | --- |
+| `webmaster-tools` | Webmaster Tools | Site verification tags (Google Search Console for now). |
+| `analytics` | Webmaster Tools | Analytics tracking IDs (Google Analytics 4 for now). |
 
-## Background
+- Pick a service from a preset list, paste your code, done.
+- Add as many entries as you need, for example several Search Console properties.
+- Two small helpers expose the saved values to your Next.js frontend.
 
-Here is a short recap on how to integrate plugins with Payload, to learn more visit the [plugin overview page](https://payloadcms.com/docs/plugins/overview).
+## Requirements
 
-### How to install a plugin
+- Payload `^3.96.0`
+- A Next.js frontend that reads from Payload (the standard Payload 3 setup)
 
-To install any plugin, simply add it to your payload.config() in the Plugin array.
+## Installation
+
+```sh
+pnpm add payload-plugin-webmaster-tools
+```
+
+Register the plugin in `payload.config.ts`:
 
 ```ts
-import myPlugin from 'my-plugin'
+import { buildConfig } from 'payload'
+import { payloadPluginWebmasterTools } from 'payload-plugin-webmaster-tools'
 
-export const config = buildConfig({
-  plugins: [
-    // You can pass options to the plugin
-    myPlugin({
-      enabled: true,
-    }),
-  ],
+export default buildConfig({
+  // ...
+  plugins: [payloadPluginWebmasterTools({})],
 })
 ```
 
-### Initialization
+Start Payload and you will find **Webmaster Tools → Webmaster Tools** and **Webmaster Tools → Analytics** in the admin sidebar.
 
-The initialization process goes in the following order:
+> The plugin adds collections, so your database schema changes. If you use migrations, generate one after installing.
 
-1. Incoming config is validated
-2. **Plugins execute**
-3. Default options are integrated
-4. Sanitization cleans and validates data
-5. Final config gets initialized
+## Quick start
 
-## Building the Plugin
+1. Open the admin panel and create an entry in **Webmaster Tools** with your Google verification code.
+2. Create an entry in **Analytics** with your Google Analytics measurement ID.
+3. Use the helpers in your frontend layout:
 
-When you build a plugin, you are purely building a feature for your project and then abstracting it outside of the project.
+```tsx
+// app/(frontend)/layout.tsx
+import config from '@payload-config'
+import { getPayload } from 'payload'
+import { getWebmasterMetadata } from 'payload-plugin-webmaster-tools'
+import { AnalyticsScripts } from 'payload-plugin-webmaster-tools/rsc'
 
-### Template Files
+export async function generateMetadata() {
+  const payload = await getPayload({ config })
+  return { ...(await getWebmasterMetadata(payload)) }
+}
 
-In the Payload [plugin template](https://github.com/payloadcms/payload/tree/3.x/templates/plugin), you will see a common file structure that is used across all plugins:
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const payload = await getPayload({ config })
 
-1. root folder
-2. /src folder
-3. /dev folder
-
-#### Root
-
-In the root folder, you will see various files that relate to the configuration of the plugin. We set up our environment in a similar manner in Payload core and across other projects, so hopefully these will look familiar:
-
-- **README**.md\* - This contains instructions on how to use the template. When you are ready, update this to contain instructions on how to use your Plugin.
-- **package**.json\* - Contains necessary scripts and dependencies. Overwrite the metadata in this file to describe your Plugin.
-- .**eslint**.config.js - Eslint configuration for reporting on problematic patterns.
-- .**gitignore** - List specific untracked files to omit from Git.
-- .**prettierrc**.json - Configuration for Prettier code formatting.
-- **tsconfig**.json - Configures the compiler options for TypeScript
-- .**swcrc** - Configuration for SWC, a fast compiler that transpiles and bundles TypeScript.
-- **vitest**.config.js - Config file for Vitest, defining how tests are run and how modules are resolved
-
-**IMPORTANT\***: You will need to modify these files.
-
-#### Dev
-
-In the dev folder, you’ll find a basic payload project, created with `npx create-payload-app` and the blank template.
-
-**IMPORTANT**: Make a copy of the `.env.example` file and rename it to `.env`. Update the `DATABASE_URL` to match the database you are using and your plugin name. Update `PAYLOAD_SECRET` to a unique string.
-**You will not be able to run `pnpm/yarn dev` until you have created this `.env` file.**
-
-`myPlugin` has already been added to the `payload.config()` file in this project.
-
-```ts
-plugins: [
-  myPlugin({
-    collections: {
-      posts: true,
-    },
-  }),
-]
-```
-
-Later when you rename the plugin or add additional options, **make sure to update it here**.
-
-You may wish to add collections or expand the test project depending on the purpose of your plugin. Just make sure to keep this dev environment as simplified as possible - users should be able to install your plugin without additional configuration required.
-
-When you’re ready to start development, initiate the project with `pnpm/npm/yarn dev` and pull up [http://localhost:3000](http://localhost:3000) in your browser.
-
-#### Src
-
-Now that we have our environment setup and we have a dev project ready to - it’s time to build the plugin!
-
-**index.ts**
-
-The essence of a Payload plugin is simply to extend the payload config - and that is exactly what we are doing in this file.
-
-```ts
-export const myPlugin =
-  (pluginOptions: MyPluginConfig) =>
-  (config: Config): Config => {
-    // do cool stuff with the config here
-
-    return config
-  }
-```
-
-First, we receive the existing payload config along with any plugin options.
-
-From here, you can extend the config as you wish.
-
-Finally, you return the config and that is it!
-
-##### Spread Syntax
-
-Spread syntax (or the spread operator) is a feature in JavaScript that uses the dot notation **(...)** to spread elements from arrays, strings, or objects into various contexts.
-
-We are going to use spread syntax to allow us to add data to existing arrays without losing the existing data. It is crucial to spread the existing data correctly – else this can cause adverse behavior and conflicts with Payload config and other plugins.
-
-Let’s say you want to build a plugin that adds a new collection:
-
-```ts
-config.collections = [
-  ...(config.collections || []),
-  // Add additional collections here
-]
-```
-
-First we spread the `config.collections` to ensure that we don’t lose the existing collections, then you can add any additional collections just as you would in a regular payload config.
-
-This same logic is applied to other properties like admin, hooks, globals:
-
-```ts
-config.globals = [
-  ...(config.globals || []),
-  // Add additional globals here
-]
-
-config.hooks = {
-  ...(incomingConfig.hooks || {}),
-  // Add additional hooks here
+  return (
+    <html lang="en">
+      <head>
+        <AnalyticsScripts payload={payload} />
+      </head>
+      <body>{children}</body>
+    </html>
+  )
 }
 ```
 
-Some properties will be slightly different to extend, for instance the onInit property:
+## Documentation
 
-```ts
-import { onInitExtension } from './onInitExtension' // example file
+- [Webmaster Tools](docs/webmaster-tools/index.md)
+  - [Google Search Console](docs/webmaster-tools/google-search-console.md)
+- [Analytics](docs/analytics/index.md)
+  - [Google Analytics](docs/analytics/google-analytics.md)
 
-config.onInit = async (payload) => {
-  if (incomingConfig.onInit) await incomingConfig.onInit(payload)
-  // Add additional onInit code by defining an onInitExtension function
-  onInitExtension(pluginOptions, payload)
-}
+## Development
+
+```sh
+pnpm install
+pnpm dev
 ```
 
-If you wish to add to the onInit, you must include the **async/await**. We don’t use spread syntax in this case, instead you must await the existing `onInit` before running additional functionality.
+The dev app runs on SQLite (`dev.db` in the project root, git-ignored). Sign in with `dev@payloadcms.com` / `test`.
 
-In the template, we have stubbed out some addition `onInit` actions that seeds in a document to the `plugin-collection`, you can use this as a base point to add more actions - and if not needed, feel free to delete it.
+If you change the structure of an existing collection and the schema push fails, stop the dev server and delete `dev.db`.
 
-##### Types.ts
+## Contributing
 
-If your plugin has options, you should define and provide types for these options.
+Issues and pull requests are welcome. New services should follow the existing pattern: one new option in the collection's `service` select, plus the matching output in the helper.
 
-```ts
-export type MyPluginConfig = {
-  /**
-   * List of collections to add a custom field
-   */
-  collections?: Partial<Record<CollectionSlug, true>>
-  /**
-   * Disable the plugin
-   */
-  disabled?: boolean
-}
-```
+## License
 
-If possible, include JSDoc comments to describe the options and their types. This allows a developer to see details about the options in their editor.
+MIT, free to use in personal and commercial projects.
 
-##### Testing
+---
 
-Having a test suite for your plugin is essential to ensure quality and stability. **Vitest** is a fast, modern testing framework that works seamlessly with Vite and supports TypeScript out of the box.
-
-Vitest organizes tests into test suites and cases, similar to other testing frameworks. We recommend creating individual tests based on the expected behavior of your plugin from start to finish.
-
-Writing tests with Vitest is very straightforward, and you can learn more about how it works in the [Vitest documentation.](https://vitest.dev/)
-
-For this template, we stubbed out `int.spec.ts` in the `dev` folder where you can write your tests.
-
-```ts
-describe('Plugin tests', () => {
-  // Create tests to ensure expected behavior from the plugin
-  it('some condition that must be met', () => {
-   // Write your test logic here
-   expect(...)
-  })
-})
-```
-
-## Best practices
-
-With this tutorial and the plugin template, you should have everything you need to start building your own plugin.
-In addition to the setup, here are other best practices aim we follow:
-
-- **Providing an enable / disable option:** For a better user experience, provide a way to disable the plugin without uninstalling it. This is especially important if your plugin adds additional webpack aliases, this will allow you to still let the webpack run to prevent errors.
-- **Include tests in your GitHub CI workflow**: If you’ve configured tests for your package, integrate them into your workflow to run the tests each time you commit to the plugin repository. Learn more about [how to configure tests into your GitHub CI workflow.](https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs)
-- **Publish your finished plugin to NPM**: The best way to share and allow others to use your plugin once it is complete is to publish an NPM package. This process is straightforward and well documented, find out more [creating and publishing a NPM package here.](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/).
-- **Add payload-plugin topic tag**: Apply the tag **payload-plugin **to your GitHub repository. This will boost the visibility of your plugin and ensure it gets listed with [existing payload plugins](https://github.com/topics/payload-plugin).
-- **Use [Semantic Versioning](https://semver.org/) (SemVar)** - With the SemVar system you release version numbers that reflect the nature of changes (major, minor, patch). Ensure all major versions reference their Payload compatibility.
-
-# Questions
-
-Please contact [Payload](mailto:dev@payloadcms.com) with any questions about using this plugin template.
+Made with care by [cloudvps.live](https://cloudvps.live).

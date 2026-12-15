@@ -1,12 +1,11 @@
-import { mongooseAdapter } from '@payloadcms/db-mongodb'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
-import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import path from 'path'
 import { buildConfig } from 'payload'
-import {  } from ''
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
+import { payloadPluginWebmasterTools } from '../src/index.js'
 import { testEmailAdapter } from './helpers/testEmailAdapter.js'
 import { seed } from './seed.js'
 
@@ -18,17 +17,6 @@ if (!process.env.ROOT_DIR) {
 }
 
 const buildConfigWithMemoryDB = async () => {
-  if (process.env.NODE_ENV === 'test') {
-    const memoryDB = await MongoMemoryReplSet.create({
-      replSet: {
-        count: 3,
-        dbName: 'payloadmemory',
-      },
-    })
-
-    process.env.DATABASE_URL = `${memoryDB.getUri()}&retryWrites=true`
-  }
-
   return buildConfig({
     admin: {
       importMap: {
@@ -48,9 +36,10 @@ const buildConfigWithMemoryDB = async () => {
         },
       },
     ],
-    db: mongooseAdapter({
-      ensureIndexes: true,
-      url: process.env.DATABASE_URL || '',
+    db: sqliteAdapter({
+      client: {
+        url: process.env.DATABASE_URL || 'file:./dev.db',
+      },
     }),
     editor: lexicalEditor(),
     email: testEmailAdapter,
@@ -58,7 +47,7 @@ const buildConfigWithMemoryDB = async () => {
       await seed(payload)
     },
     plugins: [
-      ({
+      payloadPluginWebmasterTools({
         collections: {
           posts: true,
         },

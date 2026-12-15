@@ -11,7 +11,7 @@
 
 # testing
 /coverage
-
+CLAUDE.md
 # next.js
 .next/
 /out/
@@ -48,3 +48,4 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+dev.db*

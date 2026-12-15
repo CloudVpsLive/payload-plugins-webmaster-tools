@@ -42,11 +42,8 @@ describe('Plugin integration tests', () => {
     expect(post.addedByPlugin).toBe('added by plugin')
   })
 
-  test('plugin creates and seeds plugin-collection', async () => {
-    expect(payload.collections['plugin-collection']).toBeDefined()
-
-    const { docs } = await payload.find({ collection: 'plugin-collection' })
-
-    expect(docs).toHaveLength(1)
+  test('plugin creates webmaster-tools and analytics collections', () => {
+    expect(payload.collections['webmaster-tools']).toBeDefined()
+    expect(payload.collections['analytics']).toBeDefined()
   })
 })

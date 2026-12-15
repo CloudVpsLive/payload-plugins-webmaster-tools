@@ -1,8 +1,12 @@
 import type { CollectionSlug, Config } from 'payload'
 
 import { customEndpointHandler } from './endpoints/customEndpointHandler.js'
+import { analyticsCollection } from './collections/analytics.js'
+import { webmasterToolsCollection } from './collections/webmasterTools.js'
 
-export type Config = {
+export { getWebmasterMetadata } from './getWebmasterMetadata.js'
+
+export type PayloadPluginWebmasterToolsConfig = {
   /**
    * List of collections to add a custom field
    */
@@ -10,22 +14,14 @@ export type Config = {
   disabled?: boolean
 }
 
-export const  =
-  (pluginOptions: Config) =>
+export const payloadPluginWebmasterTools =
+  (pluginOptions: PayloadPluginWebmasterToolsConfig) =>
   (config: Config): Config => {
     if (!config.collections) {
       config.collections = []
     }
 
-    config.collections.push({
-      slug: 'plugin-collection',
-      fields: [
-        {
-          name: 'id',
-          type: 'text',
-        },
-      ],
-    })
+    config.collections.push(webmasterToolsCollection, analyticsCollection)
 
     if (pluginOptions.collections) {
       for (const collectionSlug in pluginOptions.collections) {
@@ -70,10 +66,10 @@ export const  =
     }
 
     config.admin.components.beforeDashboard.push(
-      `/client#BeforeDashboardClient`,
+      `payload-plugin-webmaster-tools/client#BeforeDashboardClient`,
     )
     config.admin.components.beforeDashboard.push(
-      `/rsc#BeforeDashboardServer`,
+      `payload-plugin-webmaster-tools/rsc#BeforeDashboardServer`,
     )
 
     config.endpoints.push({
@@ -81,33 +77,6 @@ export const  =
       method: 'get',
       path: '/my-plugin-endpoint',
     })
-
-    const incomingOnInit = config.onInit
-
-    config.onInit = async (payload) => {
-      // Ensure we are executing any existing onInit functions before running our own.
-      if (incomingOnInit) {
-        await incomingOnInit(payload)
-      }
-
-      const { totalDocs } = await payload.count({
-        collection: 'plugin-collection',
-        where: {
-          id: {
-            equals: 'seeded-by-plugin',
-          },
-        },
-      })
-
-      if (totalDocs === 0) {
-        await payload.create({
-          collection: 'plugin-collection',
-          data: {
-            id: 'seeded-by-plugin',
-          },
-        })
-      }
-    }
 
     return config
   }
