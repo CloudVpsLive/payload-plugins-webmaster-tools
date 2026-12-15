@@ -22,9 +22,6 @@
       "payload-plugin-webmaster-tools": [
         "../src/index.ts"
       ],
-      "payload-plugin-webmaster-tools/client": [
-        "../src/exports/client.ts"
-      ],
       "payload-plugin-webmaster-tools/rsc": [
         "../src/exports/rsc.ts"
       ]

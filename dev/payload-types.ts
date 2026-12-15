@@ -129,7 +129,6 @@ export interface UserAuthOperations {
  */
 export interface Post {
   id: number;
-  addedByPlugin?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -159,7 +158,7 @@ export interface WebmasterTool {
   id: number;
   service: 'google';
   /**
-   * Solo il valore di "content" del tag meta fornito dal servizio (non il tag intero).
+   * Only the "content" value of the meta tag provided by the service (not the whole tag).
    */
   verificationCode: string;
   updatedAt: string;
@@ -173,7 +172,7 @@ export interface Analytics {
   id: number;
   service: 'google';
   /**
-   * ID di misurazione di Google Analytics 4, es. G-XXXXXXXXXX.
+   * Google Analytics 4 measurement ID, e.g. G-XXXXXXXXXX.
    */
   trackingId: string;
   updatedAt: string;
@@ -296,7 +295,6 @@ export interface PayloadMigration {
  * via the `definition` "posts_select".
  */
 export interface PostsSelect<T extends boolean = true> {
-  addedByPlugin?: T;
   updatedAt?: T;
   createdAt?: T;
 }

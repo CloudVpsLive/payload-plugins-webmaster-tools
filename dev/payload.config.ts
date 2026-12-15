@@ -46,13 +46,7 @@ const buildConfigWithMemoryDB = async () => {
     onInit: async (payload) => {
       await seed(payload)
     },
-    plugins: [
-      payloadPluginWebmasterTools({
-        collections: {
-          posts: true,
-        },
-      }),
-    ],
+    plugins: [payloadPluginWebmasterTools()],
     secret: process.env.PAYLOAD_SECRET || 'test-secret_key',
     sharp,
     typescript: {

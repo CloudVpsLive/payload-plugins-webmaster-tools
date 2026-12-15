@@ -34,7 +34,7 @@ import { payloadPluginWebmasterTools } from 'payload-plugin-webmaster-tools'
 
 export default buildConfig({
   // ...
-  plugins: [payloadPluginWebmasterTools({})],
+  plugins: [payloadPluginWebmasterTools()],
 })
 ```
 
