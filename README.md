@@ -2,31 +2,61 @@
 
 **By [cloudvps.live](https://cloudvps.live)** · Free and open source · MIT license
 
-Verify your site with search engines and add analytics to it, straight from the [Payload CMS](https://payloadcms.com) admin panel. No code changes needed to add or rotate a tag: paste the code, save, and your site picks it up.
+[![npm version](https://img.shields.io/npm/v/payload-plugin-webmaster-tools?logo=npm&color=cb3837)](https://www.npmjs.com/package/payload-plugin-webmaster-tools)
+[![npm downloads](https://img.shields.io/npm/dm/payload-plugin-webmaster-tools?logo=npm&color=cb3837)](https://www.npmjs.com/package/payload-plugin-webmaster-tools)
+[![CI](https://github.com/CloudVpsLive/payload-plugins-webmaster-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/CloudVpsLive/payload-plugins-webmaster-tools/actions/workflows/ci.yml)
+[![Payload 3 | 4 beta](https://img.shields.io/badge/Payload-3%20%7C%204%20beta-000000)](#compatibility)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[![GitHub](https://img.shields.io/badge/GitHub-Source_code-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/CloudVpsLive/payload-plugins-webmaster-tools)
+[![Website](https://img.shields.io/badge/Website-cloudvps.live-2563eb?style=for-the-badge)](https://cloudvps.live)
+[![Reddit](https://img.shields.io/badge/Reddit-Join_r%2Fcloudvps__live-FF4500?style=for-the-badge&logo=reddit&logoColor=white)](https://www.reddit.com/r/cloudvps_live/)
+
+Verify your site with search engines and add analytics to it, straight from the [Payload CMS](https://payloadcms.com) admin panel. Paste the code, save, and your site picks it up.
 
 ## Features
 
 | Collection | Group | What it does |
 | --- | --- | --- |
-| `webmaster-tools` | Webmaster Tools | Site verification tags (Google Search Console for now). |
-| `analytics` | Webmaster Tools | Analytics tracking IDs (Google Analytics 4 for now). |
+| `webmaster-tools` | Webmaster Tools | Site verification tags for Google Search Console and Bing Webmaster Tools. |
+| `analytics` | Webmaster Tools | Tracking IDs for Google Analytics 4, with optional Consent Mode v2. |
 
-- Pick a service from a preset list, paste your code, done.
-- Add as many entries as you need, for example several Search Console properties.
-- Two small helpers expose the saved values to your Next.js frontend.
+- Add as many entries as you need. Values are trimmed and de-duplicated, and you can paste the whole `<meta>` tag.
+- Ready-made helpers for Next.js and React (including TanStack Start), and framework-agnostic helpers for everything else.
+- Only admin users can edit the values by default, and admin accounts are protected from API keys and from users of other auth collections.
 
-## Requirements
+## Compatibility
 
-- Payload `^3.96.0`
-- A Next.js frontend that reads from Payload (the standard Payload 3 setup)
+| | Supported | Tested with |
+| --- | --- | --- |
+| Payload 3 | `^3.96.0` | 3.96.0 + Next.js 16.4.6 |
+| Payload 4 | `^4.0.0-beta.14` | 4.0.0-beta.14 + TanStack Start 1.170.1, Vite 8.4.4 |
+| Node.js | `^22.23.5 \|\| ^24.22.3 \|\| >=26.13.1` | 24 |
+| Database | Any Payload adapter in principle | SQLite |
+
+Notes on the Payload 4 range: `4.0.0` canary and internal builds match it by semver but are not tested, and prereleases of later versions (such as `4.1.0-beta.0`) do not match it.
 
 ## Installation
 
+> Upgrading from 1.0.0? Read the [changelog](CHANGELOG.md#upgrading-from-100) first: default permissions have changed.
+
+### 1. Add the package
+
 ```sh
 pnpm add payload-plugin-webmaster-tools
+# or: npm install payload-plugin-webmaster-tools
+# or: yarn add payload-plugin-webmaster-tools
 ```
 
-Register the plugin in `payload.config.ts`:
+To try a build that is not on npm yet, install the tarball instead (see [Testing a local build](#testing-a-local-build)):
+
+```sh
+pnpm add ./payload-plugin-webmaster-tools-<version>.tgz
+```
+
+### 2. Register the plugin
+
+In `payload.config.ts`. Keep it **after** any plugin that adds auth collections:
 
 ```ts
 import { buildConfig } from 'payload'
@@ -34,19 +64,55 @@ import { payloadPluginWebmasterTools } from 'payload-plugin-webmaster-tools'
 
 export default buildConfig({
   // ...
+  admin: {
+    user: 'users', // the collection whose users are allowed to edit the tags
+  },
   plugins: [payloadPluginWebmasterTools()],
 })
 ```
 
-Start Payload and you will find **Webmaster Tools → Webmaster Tools** and **Webmaster Tools → Analytics** in the admin sidebar.
+If your app already has a collection called `analytics` or `webmaster-tools`, choose other slugs:
 
-> The plugin adds collections, so your database schema changes. If you use migrations, generate one after installing.
+```ts
+payloadPluginWebmasterTools({ slugs: { analytics: 'site-analytics' } })
+```
 
-## Quick start
+### 3. Create the database tables
 
-1. Open the admin panel and create an entry in **Webmaster Tools** with your Google verification code.
-2. Create an entry in **Analytics** with your Google Analytics measurement ID.
-3. Use the helpers in your frontend layout:
+The plugin adds two collections, so the schema changes.
+
+- **Development** with schema push (Payload's default for SQLite and Postgres): restart the dev server.
+- **Production** with SQLite or Postgres: create a migration, commit it, and run it as part of the deploy.
+
+  ```sh
+  pnpm payload migrate:create webmaster-tools
+  pnpm payload migrate
+  ```
+
+- **MongoDB:** nothing to do.
+
+### 4. Regenerate your types
+
+```sh
+pnpm payload generate:types
+```
+
+### 5. Add the tags to your frontend
+
+Pick your framework: [Next.js](#nextjs), [TanStack Start](#tanstack-start) or [anything else](#any-other-framework).
+
+### 6. Add your codes and check the result
+
+1. Sign in to the admin panel as an admin user.
+2. Under **Webmaster Tools**, create an entry for each verification code and each measurement ID.
+3. Open your site and view the page source. You should see `google-site-verification`, `msvalidate.01` and/or `googletagmanager.com/gtag/js`, depending on what you added.
+4. Click **Verify** in Search Console or Bing Webmaster Tools.
+
+If your pages are prerendered or cached, read [Static or cached pages](#static-or-cached-pages) too, otherwise the tags will not appear until the next build.
+
+## Frontend setup
+
+### Next.js
 
 ```tsx
 // app/(frontend)/layout.tsx
@@ -74,10 +140,182 @@ export default async function Layout({ children }: { children: React.ReactNode }
 }
 ```
 
+### TanStack Start
+
+Read the values in a server function and render `<WebmasterHead>` inside `<head>`:
+
+```tsx
+// src/routes/__root.tsx
+import config from '@payload-config'
+import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
+import { getPayload } from 'payload'
+import { getTrackingData } from 'payload-plugin-webmaster-tools'
+import { WebmasterHead } from 'payload-plugin-webmaster-tools/react'
+
+const loadWebmasterHead = createServerFn().handler(async () =>
+  getTrackingData(await getPayload({ config })),
+)
+
+export const Route = createRootRoute({
+  loader: () => loadWebmasterHead(),
+  component: Root,
+})
+
+function Root() {
+  const data = Route.useLoaderData()
+
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+        <WebmasterHead data={data} />
+      </head>
+      <body>
+        <Outlet />
+        <Scripts />
+      </body>
+    </html>
+  )
+}
+```
+
+`@payload-config` must resolve to your Payload config, and Payload should stay external in the SSR build. In `vite.config`:
+
+```ts
+resolve: { alias: { '@payload-config': path.resolve('payload.config.ts') } },
+ssr: { external: ['payload', '@payloadcms/db-sqlite'] }, // use your database adapter
+```
+
+> Do not pass the verification tags to the route's `head()` option: TanStack Router deduplicates meta tags by `name`, so only one code per search engine would be rendered.
+
+### Any other framework
+
+Two server-side helpers, neither tied to a framework:
+
+```ts
+import { getTrackingData, getTrackingTags } from 'payload-plugin-webmaster-tools'
+
+const data = await getTrackingData(payload)
+// {
+//   verifications: [{ service: 'google', code: 'AbC123' }, { service: 'bing', code: '0123ABCD' }],
+//   analyticsIds: ['G-XXXXXXXXXX'],
+// }
+
+const tags = await getTrackingTags(payload)
+// {
+//   meta: [{ name: 'google-site-verification', content: 'AbC123' }, { name: 'msvalidate.01', content: '0123ABCD' }],
+//   scripts: [{ async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX' }, { children: '...' }],
+// }
+```
+
+Render each item of `meta` as a `<meta>` and each item of `scripts` as a `<script>` (`children` is the inline code), in order. Escape attribute values with your templating engine.
+
+Both helpers read with `overrideAccess: true`, so they work for anonymous visitors. If a query fails they log the error and return no values for that collection instead of throwing.
+
+## Access control
+
+These values decide who can claim your site in Search Console and where your traffic data goes. Defaults:
+
+| Request made by | Create / update / delete |
+| --- | --- |
+| User of the admin auth collection (`admin.user`), normal session | Allowed |
+| User of any other auth collection | Denied |
+| Any request authenticated with an API key | Denied |
+| Anonymous | Denied |
+
+`read` through REST and GraphQL uses Payload's default access. On auth collections with `useAPIKey`, the plugin also blocks API keys from calling `refresh-token`, which would otherwise hand them a normal session token when `useSessions` is `false`.
+
+To use your own rules, pass `access`. `isAdminSession` is exported so you can build on the default:
+
+```ts
+import { isAdminSession, payloadPluginWebmasterTools } from 'payload-plugin-webmaster-tools'
+
+const adminsOnly = ({ req }) => isAdminSession({ req }) && req.user?.role === 'admin'
+
+payloadPluginWebmasterTools({
+  access: { create: adminsOnly, update: adminsOnly, delete: adminsOnly },
+})
+```
+
+### Protection of admin accounts
+
+Whoever can change an admin's password can become that admin, and then edit anything. Payload's default access on an auth collection may allow this to an API key, and on Payload 3 also to a user of any other auth collection.
+
+For this reason the plugin rejects, with `403`, any REST or GraphQL request that tries to **create, update or delete a user of the admin collection** when it is authenticated:
+
+- with an API key (of any collection, including an admin's own key), or
+- as a user of another auth collection.
+
+It runs in addition to your own access rules. Admin users signed in normally, anonymous flows such as password reset, and server code calling the Local API with `overrideAccess: true` are not affected.
+
+If you have an integration that must manage admin users with an API key, turn it off and write your own rules:
+
+```ts
+payloadPluginWebmasterTools({ protectAdminUsers: false })
+```
+
+## Consent and GDPR
+
+By default gtag.js loads and starts measuring immediately. If your visitors need to consent first, you have two options.
+
+**Google Consent Mode v2.** Pass `consentMode` to start with every storage type denied:
+
+```tsx
+<AnalyticsScripts consentMode payload={payload} />   // Next.js
+<WebmasterHead consentMode data={data} />            // React, TanStack Start
+await getTrackingTags(payload, { consentMode: true }) // any framework
+```
+
+Then update the state from your cookie banner when the visitor answers:
+
+```js
+gtag('consent', 'update', { analytics_storage: 'granted' })
+```
+
+The plugin sets the default state only. Storing the choice and re-applying it on later visits is up to your banner.
+
+**Load nothing before consent.** Consent Mode still loads Google's script. If that is not acceptable for you, render the component only after consent has been given, for example:
+
+```tsx
+<WebmasterHead data={hasConsent ? data : { ...data, analyticsIds: [] }} />
+```
+
+This is technical documentation, not legal advice.
+
+## Options
+
+All options are optional.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `access` | `{ create, read, update, delete }` | Overrides the default access rules, key by key, for both collections. |
+| `onChange` | `({ collection, operation, req }) => void \| Promise<void>` | Runs after an entry is created, updated or deleted. |
+| `slugs` | `{ webmasterTools?: string, analytics?: string }` | Custom collection slugs. The helpers follow them. |
+| `overrides` | `{ webmasterTools?: fn, analytics?: fn }` | Each function receives the collection config and returns the final one. |
+| `protectAdminUsers` | `boolean` | Default `true`. See [Protection of admin accounts](#protection-of-admin-accounts). |
+| `disabled` | `boolean` | Keeps the collections (and the schema), but renders nothing and installs no hooks. |
+
+## Static or cached pages
+
+If your pages are prerendered or cached, use `onChange` to purge them:
+
+```ts
+payloadPluginWebmasterTools({
+  onChange: async ({ collection, operation }) => {
+    await purgeMySite() // revalidatePath, a CDN purge, a deploy hook...
+  },
+})
+```
+
+It runs once per document. An error thrown by the callback is logged and does not fail the save. It runs inside the Payload operation, so with a transactional database it can run before the commit: if your purge immediately re-reads the data, defer or queue it.
+
 ## Documentation
 
+- [Changelog](CHANGELOG.md)
 - [Webmaster Tools](docs/webmaster-tools/index.md)
   - [Google Search Console](docs/webmaster-tools/google-search-console.md)
+  - [Bing Webmaster Tools](docs/webmaster-tools/bing-webmaster-tools.md)
 - [Analytics](docs/analytics/index.md)
   - [Google Analytics](docs/analytics/google-analytics.md)
 
@@ -85,16 +323,25 @@ export default async function Layout({ children }: { children: React.ReactNode }
 
 ```sh
 pnpm install
-pnpm dev
+pnpm dev        # dev app on SQLite, sign in with dev@payloadcms.com / test
+pnpm test:int   # integration tests, on Payload 3
 ```
-
-The dev app runs on SQLite (`dev.db` in the project root, git-ignored). Sign in with `dev@payloadcms.com` / `test`.
 
 If you change the structure of an existing collection and the schema push fails, stop the dev server and delete `dev.db`.
 
+### Testing a local build
+
+```sh
+pnpm clean      # the build does not empty dist/, so stale files would be packed
+pnpm build
+pnpm pack
+```
+
+Install the resulting `.tgz` in a real app and check the page source there. Run the same `clean` and `build` before `pnpm publish`.
+
 ## Contributing
 
-Issues and pull requests are welcome. New services should follow the existing pattern: one new option in the collection's `service` select, plus the matching output in the helper.
+Issues and pull requests are welcome. Questions and feedback: [r/cloudvps_live](https://www.reddit.com/r/cloudvps_live/). A new verification service needs one option in the `service` select, its meta name in `src/tags.ts`, and, for Next.js, its key in `src/getWebmasterMetadata.ts`.
 
 ## License
 

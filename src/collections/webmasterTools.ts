@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { normalizeVerificationCode } from '../normalize.js'
+
 export const webmasterToolsCollection: CollectionConfig = {
   slug: 'webmaster-tools',
   admin: {
@@ -11,7 +13,10 @@ export const webmasterToolsCollection: CollectionConfig = {
       name: 'service',
       type: 'select',
       defaultValue: 'google',
-      options: [{ label: 'Google Search Console', value: 'google' }],
+      options: [
+        { label: 'Google Search Console', value: 'google' },
+        { label: 'Bing Webmaster Tools', value: 'bing' },
+      ],
       required: true,
     },
     {
@@ -19,9 +24,18 @@ export const webmasterToolsCollection: CollectionConfig = {
       type: 'text',
       admin: {
         description:
-          'Only the "content" value of the meta tag provided by the service (not the whole tag).',
+          'The "content" value of the meta tag provided by the service. If you paste the whole tag, the value is extracted on save.',
+      },
+      hooks: {
+        beforeValidate: [
+          ({ value }) => (typeof value === 'string' ? normalizeVerificationCode(value) : value),
+        ],
       },
       required: true,
+      validate: (value: null | string | undefined) =>
+        typeof value === 'string' && /^[\w-]+$/.test(value)
+          ? true
+          : 'Enter a valid verification code: letters, numbers, "-" and "_" only.',
     },
   ],
   labels: {

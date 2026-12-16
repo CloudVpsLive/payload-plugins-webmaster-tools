@@ -18,7 +18,9 @@ export default defineConfig(() => {
     ],
     test: {
       environment: 'node',
-      include: ['dev/int.spec.ts'],
+      // I test creano più database SQLite con lo stesso schema nello stesso processo
+      env: { PAYLOAD_FORCE_DRIZZLE_PUSH: 'true' },
+      include: ['dev/int.spec.ts', 'dev/security.int.spec.ts', 'dev/checks.int.spec.ts', 'dev/adminUsers.int.spec.ts'],
       hookTimeout: 30_000,
       testTimeout: 30_000,
     },

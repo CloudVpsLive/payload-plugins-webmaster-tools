@@ -15,7 +15,7 @@ Verify your site in [Google Search Console](https://search.google.com/search-con
 
 Copy only the value of `content`: `AbC123_exampleCode`.
 
-> Do not paste the whole tag. The field expects the code only.
+> If you paste the whole tag, the `content` value is extracted on save.
 
 ## 2. Save it in Payload
 
@@ -46,8 +46,8 @@ Create one entry per code. If your site has several properties (for example, dif
 
 | Problem | Fix |
 | --- | --- |
-| Google cannot find the tag | Check the page source. If the tag is missing, `getWebmasterMetadata` is not used in the layout that renders the home page. |
-| The tag shows a long string with `<meta ...>` inside | You pasted the whole tag. Keep only the `content` value. |
+| Google cannot find the tag | Check the page source. If the tag is missing, none of the [frontend helpers](../../README.md#frontend-setup) is used in the layout that renders the home page. |
+| "Enter a valid verification code" on save | Copy the code or the tag again from Google. A code contains only letters, numbers, `-` and `_`. |
 | Domain property (DNS verification) | Not supported. DNS records are configured at your domain provider. Use a URL prefix property instead. |
 | Keep the tag in place | Do not delete the entry after verifying. Google re-checks it periodically. |
 

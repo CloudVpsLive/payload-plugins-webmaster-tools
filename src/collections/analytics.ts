@@ -20,6 +20,9 @@ export const analyticsCollection: CollectionConfig = {
       admin: {
         description: 'Google Analytics 4 measurement ID, e.g. G-XXXXXXXXXX.',
       },
+      hooks: {
+        beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+      },
       required: true,
       validate: (value: null | string | undefined) =>
         typeof value === 'string' && /^G-[A-Z0-9]+$/.test(value.trim())

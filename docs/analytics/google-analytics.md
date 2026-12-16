@@ -39,11 +39,11 @@ Open your site, then look at **Reports → Realtime** in Google Analytics. Your 
 
 ## Multiple IDs
 
-If you create more than one entry, every ID gets its own `gtag('config', ...)` call and the script is loaded once.
+If you create more than one entry, every distinct ID gets its own `gtag('config', ...)` call and the script is loaded once. The same ID saved twice is rendered once.
 
 ## Privacy and consent
 
-Google Analytics sets cookies. Depending on where your visitors are, you may need a consent banner before loading analytics. This plugin does not handle consent: that is up to your site.
+Google Analytics sets cookies. Depending on where your visitors are, you may need a consent banner before loading analytics. The plugin can start Google Consent Mode v2 with everything denied (`consentMode`), but the banner and the consent update are up to your site. See [Consent and GDPR](../../README.md#consent-and-gdpr).
 
 ## Troubleshooting
 

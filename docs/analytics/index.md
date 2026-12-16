@@ -39,6 +39,12 @@ const payload = await getPayload({ config })
 
 If there are no entries, the component renders nothing.
 
+Without Next.js, `<WebmasterHead>` and `getTrackingTags` provide the same scripts: see [Frontend setup](../../README.md#frontend-setup). For Consent Mode v2, see [Consent and GDPR](../../README.md#consent-and-gdpr).
+
+## Who can edit
+
+By default only users of the admin auth collection, signed in without an API key. See [Access control](../../README.md#access-control).
+
 ## Safety
 
 The tracking ID ends up inside an inline script. For this reason it is validated when you save it, and checked again before it is rendered. Anything that does not match the expected format is ignored.
