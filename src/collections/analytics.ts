@@ -11,23 +11,24 @@ export const analyticsCollection: CollectionConfig = {
       name: 'service',
       type: 'select',
       defaultValue: 'google',
-      options: [{ label: 'Google Analytics', value: 'google' }],
+      options: [{ label: 'Google Analytics / Tag Manager', value: 'google' }],
       required: true,
     },
     {
       name: 'trackingId',
       type: 'text',
       admin: {
-        description: 'Google Analytics 4 measurement ID, e.g. G-XXXXXXXXXX.',
+        description:
+          'Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Google Tag Manager container ID (GTM-XXXXXXX).',
       },
       hooks: {
         beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
       },
       required: true,
       validate: (value: null | string | undefined) =>
-        typeof value === 'string' && /^G-[A-Z0-9]+$/.test(value.trim())
+        typeof value === 'string' && /^(?:G|GTM)-[A-Z0-9]+$/.test(value.trim())
           ? true
-          : 'Enter a valid measurement ID, e.g. G-XXXXXXXXXX.',
+          : 'Enter a valid ID, e.g. G-XXXXXXXXXX or GTM-XXXXXXX.',
     },
   ],
   labels: {

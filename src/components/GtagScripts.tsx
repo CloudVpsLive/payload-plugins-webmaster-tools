@@ -1,10 +1,14 @@
-import type { TagOptions } from '../tags.js'
+import type { ConsentState, TagOptions } from '../tags.js'
 
 import { buildScripts } from '../tags.js'
 
-export const GtagScripts = ({ consentMode, ids }: { ids: string[] } & TagOptions) => (
+export const GtagScripts = ({
+  consent,
+  consentMode,
+  ids,
+}: { consent?: ConsentState; ids: string[] } & TagOptions) => (
   <>
-    {buildScripts(ids, { consentMode }).map((script) =>
+    {buildScripts(ids, { consentMode }, consent).map((script) =>
       script.src !== undefined ? (
         <script async key={script.src} src={script.src} />
       ) : (

@@ -12,6 +12,7 @@ import { buildConfig, getPayload, handleEndpoints } from 'payload'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import vm from 'vm'
 
 import { AnalyticsScripts } from '../src/components/AnalyticsScripts.js'
 import { WebmasterHead } from '../src/exports/react.js'
@@ -402,5 +403,234 @@ describe('Bing Webmaster Tools', () => {
       }),
     )
     expect(html).toBe(`<meta content="${code}" name="msvalidate.01"/>`)
+  })
+})
+
+describe('Google Tag Manager', () => {
+  const id = 'GTM-KRCNGXKN'
+  const src = `https://www.googletagmanager.com/gtm.js?id=${id}`
+  const init =
+    "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());"
+
+  test('a container ID is accepted and stored trimmed', async () => {
+    const doc = await create(main.payload, 'analytics', { trackingId: `  ${id} ` })
+    expect(doc.trackingId).toBe(id)
+  })
+
+  test.each(['GTM-', 'GTM-abc', "GTM-X');alert(1)//", 'UA-12345-1'])(
+    '%j is rejected',
+    async (trackingId) => {
+      await expect(create(main.payload, 'analytics', { trackingId })).rejects.toThrow()
+    },
+  )
+
+  test('it loads gtm.js, without gtag.js and without a config call', async () => {
+    await create(main.payload, 'analytics', { trackingId: id })
+    expect((await getTrackingTags(main.payload)).scripts).toEqual([
+      { async: true, src },
+      { children: init },
+    ])
+  })
+
+  test('GA4 and GTM together: each gets its own loader, config only for GA4', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await create(main.payload, 'analytics', { trackingId: id })
+    expect((await getTrackingTags(main.payload)).scripts).toEqual([
+      { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-ABC123' },
+      { async: true, src },
+      { children: `${init}gtag('config','G-ABC123');` },
+    ])
+  })
+
+  test('with consentMode, gtm.js is requested only after the denied default', async () => {
+    await create(main.payload, 'analytics', { trackingId: id })
+    const { scripts } = await getTrackingTags(main.payload, { consentMode: true })
+    // Nessun <script src>: React lo sposterebbe in cima all'head, prima del default
+    expect(scripts.filter((s) => s.src)).toEqual([])
+    const inline = scripts.map((s) => s.children).join('')
+    expect(inline).toContain(src)
+    expect(inline.indexOf("gtag('consent','default'")).toBeGreaterThan(-1)
+    expect(inline.indexOf("gtag('consent','default'")).toBeLessThan(inline.indexOf(src))
+  })
+
+  test('AnalyticsScripts renders it', async () => {
+    await create(main.payload, 'analytics', { trackingId: id })
+    const html = renderToStaticMarkup(await AnalyticsScripts({ payload: main.payload }))
+    expect(html).toContain(`src="${src}"`)
+    expect(html).not.toContain('gtag/js')
+  })
+
+  test('WebmasterHead renders it', () => {
+    const html = renderToStaticMarkup(
+      createElement(WebmasterHead, { data: { analyticsIds: [id], verifications: [] } }),
+    )
+    expect(html).toContain(`src="${src}"`)
+    expect(html).not.toContain('gtag/js')
+  })
+})
+
+describe('manual consent (admin)', () => {
+  const slug = 'analytics-consent' as never
+  const denied = {
+    ad_personalization: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    analytics_storage: 'denied',
+  }
+
+  const save = (data: object, payload = main.payload) =>
+    payload.updateGlobal({ slug, data: data as never, overrideAccess: true })
+
+  /** Esegue gli script inline come farebbe il browser e restituisce il dataLayer */
+  const run = (scripts: { children?: string }[]) => {
+    const context: Record<string, unknown> = {
+      document: { createElement: () => ({}), head: { appendChild: () => undefined } },
+    }
+    context.window = context
+    vm.runInNewContext(scripts.map((s) => s.children ?? '').join('\n'), context)
+    const calls = (context.dataLayer ?? []) as ArrayLike<unknown>[]
+    return JSON.parse(JSON.stringify(calls.map((args) => Array.from(args)))) as unknown[][]
+  }
+
+  afterEach(async () => {
+    await save({
+      ad_personalization: false,
+      ad_storage: false,
+      ad_user_data: false,
+      analytics_storage: false,
+      enabled: false,
+    })
+  })
+
+  test('everything is off and denied by default', async () => {
+    const { payload } = await boot()
+    expect(await payload.findGlobal({ slug, overrideAccess: true })).toMatchObject({
+      ad_personalization: false,
+      ad_storage: false,
+      ad_user_data: false,
+      analytics_storage: false,
+      enabled: false,
+    })
+  })
+
+  test('switched off: output is unchanged, no consent calls, even if boxes are ticked', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ analytics_storage: true, enabled: false })
+    expect(await getTrackingData(main.payload)).toEqual({
+      analyticsIds: ['G-ABC123'],
+      verifications: [],
+    })
+    expect(JSON.stringify(await getTrackingTags(main.payload))).not.toContain('consent')
+  })
+
+  test('switched on with nothing ticked: denied default and no update', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ enabled: true })
+    const calls = run((await getTrackingTags(main.payload)).scripts)
+    expect(calls.filter((c) => c[0] === 'consent')).toEqual([['consent', 'default', denied]])
+  })
+
+  test.each([
+    ['analytics_storage'],
+    ['ad_storage'],
+    ['ad_user_data'],
+    ['ad_personalization'],
+  ])('only %s ticked: only that key is granted', async (key) => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ enabled: true, [key]: true })
+    const calls = run((await getTrackingTags(main.payload)).scripts)
+    expect(calls.filter((c) => c[0] === 'consent')).toEqual([
+      ['consent', 'default', denied],
+      ['consent', 'update', { ...denied, [key]: 'granted' }],
+    ])
+  })
+
+  test('the update comes after the default and before js and config', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ analytics_storage: true, enabled: true })
+    const calls = run((await getTrackingTags(main.payload)).scripts)
+    expect(calls.map((c) => c[0] === 'js' ? ['js', 'date'] : c.slice(0, 2))).toEqual([
+      ['consent', 'default'],
+      ['consent', 'update'],
+      ['js', 'date'],
+      ['config', 'G-ABC123'],
+    ])
+  })
+
+  test('the update comes before gtm.js is requested', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'GTM-KRCNGXKN' })
+    await save({ analytics_storage: true, enabled: true })
+    const { scripts } = await getTrackingTags(main.payload)
+    expect(scripts.filter((s) => s.src)).toEqual([])
+    const code = scripts.map((s) => s.children).join('')
+    expect(code.indexOf("'update'")).toBeGreaterThan(-1)
+    expect(code.indexOf("'update'")).toBeLessThan(code.indexOf('gtm.js?id=GTM-KRCNGXKN'))
+  })
+
+  test('AnalyticsScripts picks it up with no prop', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ analytics_storage: true, enabled: true })
+    const html = renderToStaticMarkup(await AnalyticsScripts({ payload: main.payload }))
+    expect(html).toContain("gtag('consent','update'")
+  })
+
+  test('WebmasterHead picks it up from data', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    await save({ analytics_storage: true, enabled: true })
+    const data = await getTrackingData(main.payload)
+    expect(data.consent).toEqual({ ...denied, analytics_storage: 'granted' })
+    expect(renderToStaticMarkup(createElement(WebmasterHead, { data }))).toContain(
+      "gtag('consent','update'",
+    )
+  })
+
+  test('values in data cannot inject code into the script', () => {
+    const html = renderToStaticMarkup(
+      createElement(WebmasterHead, {
+        data: {
+          analyticsIds: ['G-ABC123'],
+          consent: { analytics_storage: "granted'});alert(1);//" },
+          verifications: [],
+        } as never,
+      }),
+    )
+    expect(html).not.toContain('alert(1)')
+  })
+
+  test('if the settings cannot be read, it fails closed', async () => {
+    await create(main.payload, 'analytics', { trackingId: 'G-ABC123' })
+    vi.spyOn(main.payload, 'findGlobal').mockRejectedValue(new Error('db down'))
+    const log = vi.spyOn(main.payload.logger, 'error').mockImplementation(() => undefined)
+    expect((await getTrackingData(main.payload)).consent).toEqual(denied)
+    expect(log).toHaveBeenCalled()
+  })
+
+  test('the read passes overrideAccess: true', async () => {
+    const spy = vi.spyOn(main.payload, 'findGlobal')
+    await getTrackingData(main.payload)
+    expect(spy).toHaveBeenCalledOnce()
+    expect(spy.mock.calls[0][0].overrideAccess).toBe(true)
+  })
+
+  test('only an admin session can change it', async () => {
+    const { payload } = await boot()
+    const update = payload.globals.config.find((g) => String(g.slug) === 'analytics-consent')!
+      .access.update
+    const as = (user: null | object) => update({ req: { payload, user } } as never)
+    expect(await as(null)).toBe(false)
+    expect(await as({ collection: 'members' })).toBe(false)
+    expect(await as({ _strategy: 'api-key', collection: 'users' })).toBe(false)
+    expect(await as({ _strategy: 'local-jwt', collection: 'users' })).toBe(true)
+  })
+
+  test('saving it calls onChange, so cached pages can be purged', async () => {
+    const onChange = vi.fn()
+    const { payload } = await boot({ onChange })
+    await save({ enabled: true }, payload)
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(onChange.mock.calls[0][0]).toMatchObject({
+      collection: 'analytics-consent',
+      operation: 'update',
+    })
   })
 })

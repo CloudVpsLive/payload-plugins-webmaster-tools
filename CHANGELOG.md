@@ -4,6 +4,37 @@ All notable changes to `payload-plugin-webmaster-tools` are documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] — 2026-12-16
+
+Adds support for Google Tag Manager and manual consent management from the admin panel. No breaking changes and no frontend changes needed.
+
+> **Database:** this release adds one global (`analytics-consent`). If your SQLite or Postgres schema is managed with migrations, create and run one before deploying (`payload migrate:create`, then `payload migrate`). Until the table exists, the settings cannot be read and analytics is rendered with every consent denied.
+
+### Added
+
+- **Manual consent management.** New **Consent** entry in the Webmaster Tools menu (global `analytics-consent`):
+  - A `Manage consent manually` switch, off by default. While it is off, the rendered output is unchanged.
+  - Four checkboxes, all off (`denied`) by default: `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`.
+  - When at least one is ticked, a `gtag('consent', 'update', {...})` call with all four keys is composed server-side and rendered after the `denied` default and before `js`, `config` and any `gtm.js` request.
+  - Read automatically by `<AnalyticsScripts>`, `getTrackingData` (new optional `consent` key, used by `<WebmasterHead>`) and `getTrackingTags`.
+  - Fails closed: if the global cannot be read, every consent is rendered as `denied`.
+  - Editable by admin sessions only by default; `access.update` applies to it, `onChange` fires on save, and its slug can be changed with `slugs.consent`.
+  - New exported type `ConsentState`.
+- Documentation on granting consent, from the admin panel or from a cookie banner.
+- **Google Tag Manager container IDs.** The `trackingId` field of the `analytics` collection now accepts `GTM-XXXXXXX` in addition to `G-XXXXXXXXXX`. The prefix selects the loader: a container ID loads `https://www.googletagmanager.com/gtm.js?id=...` with the `dataLayer` snippet from Google's current installation page, and gets no `gtag('config', ...)` call. GA4 and GTM IDs can be used together.
+- Supported by every output: `<AnalyticsScripts>`, `<WebmasterHead>` and `getTrackingTags`. Container IDs are returned by `getTrackingData` in `analyticsIds`, alongside measurement IDs.
+- With `consentMode`, containers are requested from the inline script, after the `denied` default. A plain `<script async src>` would be hoisted by React above it.
+
+### Changed
+
+- The `service` option is labelled `Google Analytics / Tag Manager` in the admin panel. Its stored value is still `google`, so the schema is unchanged.
+- The description and validation message of `trackingId` mention both ID formats.
+
+### Notes
+
+- If a container already fires a GA4 tag, do not also save that property's `G-` ID, or visits are counted twice.
+- The legacy `<noscript>` iframe is not rendered. Google's current installation page no longer includes it.
+
 ## [1.0.1] — 2026-12-16
 
 This release closes two privilege escalation problems in the default configuration, makes the plugin work on Payload 4 and outside Next.js, fixes several silent data-handling bugs, and adds Bing Webmaster Tools.

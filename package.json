@@ -1,6 +1,6 @@
 {
   "name": "payload-plugin-webmaster-tools",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Google Search Console and Bing Webmaster Tools verification, and Google Analytics, for Payload CMS",
   "keywords": [
     "payload",
@@ -9,6 +9,7 @@
     "google-search-console",
     "bing-webmaster-tools",
     "google-analytics",
+    "google-tag-manager",
     "seo"
   ],
   "homepage": "https://cloudvps.live",

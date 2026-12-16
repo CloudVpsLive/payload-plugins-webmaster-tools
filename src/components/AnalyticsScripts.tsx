@@ -2,7 +2,7 @@ import type { Payload } from 'payload'
 
 import type { TagOptions } from '../tags.js'
 
-import { getAnalyticsIds } from '../getTrackingData.js'
+import { getAnalyticsIds, getConsent } from '../getTrackingData.js'
 import { GtagScripts } from './GtagScripts.js'
 
 /**
@@ -13,11 +13,11 @@ export const AnalyticsScripts = async ({
   consentMode,
   payload,
 }: { payload: Payload } & TagOptions) => {
-  const ids = await getAnalyticsIds(payload)
+  const [ids, consent] = await Promise.all([getAnalyticsIds(payload), getConsent(payload)])
 
   if (!ids.length) {
     return null
   }
 
-  return <GtagScripts consentMode={consentMode} ids={ids} />
+  return <GtagScripts consent={consent} consentMode={consentMode} ids={ids} />
 }

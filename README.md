@@ -19,7 +19,8 @@ Verify your site with search engines and add analytics to it, straight from the 
 | Collection | Group | What it does |
 | --- | --- | --- |
 | `webmaster-tools` | Webmaster Tools | Site verification tags for Google Search Console and Bing Webmaster Tools. |
-| `analytics` | Webmaster Tools | Tracking IDs for Google Analytics 4, with optional Consent Mode v2. |
+| `analytics` | Webmaster Tools | Google Analytics 4 (`G-...`) and Google Tag Manager (`GTM-...`) IDs, with optional Consent Mode v2. |
+| `analytics-consent` (global) | Webmaster Tools | **Consent**: turn on Consent Mode v2 and choose which consents to grant, without writing code. |
 
 - Add as many entries as you need. Values are trimmed and de-duplicated, and you can paste the whole `<meta>` tag.
 - Ready-made helpers for Next.js and React (including TanStack Start), and framework-agnostic helpers for everything else.
@@ -79,7 +80,7 @@ payloadPluginWebmasterTools({ slugs: { analytics: 'site-analytics' } })
 
 ### 3. Create the database tables
 
-The plugin adds two collections, so the schema changes.
+The plugin adds two collections and one global, so the schema changes.
 
 - **Development** with schema push (Payload's default for SQLite and Postgres): restart the dev server.
 - **Production** with SQLite or Postgres: create a migration, commit it, and run it as part of the deploy.
@@ -104,8 +105,8 @@ Pick your framework: [Next.js](#nextjs), [TanStack Start](#tanstack-start) or [a
 ### 6. Add your codes and check the result
 
 1. Sign in to the admin panel as an admin user.
-2. Under **Webmaster Tools**, create an entry for each verification code and each measurement ID.
-3. Open your site and view the page source. You should see `google-site-verification`, `msvalidate.01` and/or `googletagmanager.com/gtag/js`, depending on what you added.
+2. Under **Webmaster Tools**, create an entry for each verification code, measurement ID (`G-...`) or Tag Manager container ID (`GTM-...`).
+3. Open your site and view the page source. You should see `google-site-verification`, `msvalidate.01`, `googletagmanager.com/gtag/js` and/or `googletagmanager.com/gtm.js`, depending on what you added.
 4. Click **Verify** in Search Console or Bing Webmaster Tools.
 
 If your pages are prerendered or cached, read [Static or cached pages](#static-or-cached-pages) too, otherwise the tags will not appear until the next build.
@@ -257,7 +258,7 @@ payloadPluginWebmasterTools({ protectAdminUsers: false })
 
 ## Consent and GDPR
 
-By default gtag.js loads and starts measuring immediately. If your visitors need to consent first, you have two options.
+By default gtag.js and Tag Manager containers load immediately. If your visitors need to consent first, you have two options.
 
 **Google Consent Mode v2.** Pass `consentMode` to start with every storage type denied:
 
@@ -267,13 +268,122 @@ By default gtag.js loads and starts measuring immediately. If your visitors need
 await getTrackingTags(payload, { consentMode: true }) // any framework
 ```
 
-Then update the state from your cookie banner when the visitor answers:
+> **Note:** with `consentMode`, a Tag Manager container (`GTM-...`) is loaded only after the `denied` default has been set. It does **not** wait for the visitor to accept: the container loads, with every storage type denied until you grant it.
+
+#### Manual consent from the admin panel (no cookie banner needed)
+
+If your site has no cookie banner yet and you still want Analytics to measure, open **Webmaster Tools → Consent** in the admin panel:
+
+1. Tick **Manage consent manually**. Consent Mode v2 is now on, with every consent `denied`.
+2. Tick the consents you want to grant: **Analytics storage**, **Ad storage**, **Ad user data**, **Ad personalization**.
+3. Save.
+
+The plugin composes the `update` call from your choices and renders it right after the default, before `config` and before Tag Manager loads. For example, with only **Analytics storage** ticked:
 
 ```js
-gtag('consent', 'update', { analytics_storage: 'granted' })
+gtag('consent', 'default', {
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+  analytics_storage: 'denied',
+})
+gtag('consent', 'update', {
+  analytics_storage: 'granted',
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+})
 ```
 
-The plugin sets the default state only. Storing the choice and re-applying it on later visits is up to your banner.
+| Manage consent manually | Consents ticked | What the page does |
+| --- | --- | --- |
+| Off (default) | ignored | No consent calls, unless you pass `consentMode` in code. Analytics behaves as it did before. |
+| On | none | Everything `denied`. No `update` is rendered. |
+| On | one or more | Everything `denied` by default, then an `update` that grants the ticked ones. |
+
+Good to know:
+
+- You do not need the `consentMode` prop for this: the setting is read by `<AnalyticsScripts>`, `getTrackingData` (then used by `<WebmasterHead>`) and `getTrackingTags`.
+- If the setting cannot be read from the database, the page is rendered with everything `denied`, and the error is logged.
+- Only admin users can change it. Cached or prerendered pages need to be regenerated; `onChange` fires when you save.
+- **A consent granted here applies to every visitor, without asking them.** Where the law requires prior consent (for example GDPR in the EU), this is not a substitute for a cookie banner.
+- **Untick the consents when you add a cookie banner.** Otherwise every page load starts as `granted`, including for visitors who refused, until your banner re-applies their choice.
+
+#### How to grant consent
+
+If you do have a cookie banner, call `gtag('consent', 'update', ...)` from it. `gtag` is already defined globally by the plugin's script.
+
+| Key | Grants |
+| --- | --- |
+| `analytics_storage` | Analytics cookies (for example GA4) |
+| `ad_storage` | Advertising cookies |
+| `ad_user_data` | Sending user data to Google for advertising |
+| `ad_personalization` | Personalized advertising (remarketing) |
+
+```js
+// "Accept all"
+gtag('consent', 'update', {
+  analytics_storage: 'granted',
+  ad_storage: 'granted',
+  ad_user_data: 'granted',
+  ad_personalization: 'granted',
+})
+
+// "Analytics only"
+gtag('consent', 'update', { analytics_storage: 'granted' })
+
+// "Reject all", or consent withdrawn
+gtag('consent', 'update', {
+  analytics_storage: 'denied',
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+})
+```
+
+The default is `denied` again on every full page load, so store the visitor's choice and re-apply it. A minimal React example:
+
+```tsx
+const KEY = 'analytics-consent'
+
+function applyConsent(value: 'granted' | 'denied') {
+  window.gtag?.('consent', 'update', { analytics_storage: value })
+}
+
+export function CookieBanner() {
+  const [choice, setChoice] = useState<null | string>('unknown')
+
+  useEffect(() => {
+    const saved = localStorage.getItem(KEY)
+    if (saved === 'granted' || saved === 'denied') applyConsent(saved)
+    setChoice(saved)
+  }, [])
+
+  if (choice) return null
+
+  const choose = (value: 'granted' | 'denied') => {
+    localStorage.setItem(KEY, value)
+    applyConsent(value)
+    setChoice(value)
+  }
+
+  return (
+    <div role="dialog" aria-label="Cookie consent">
+      <p>May we use analytics cookies?</p>
+      <button onClick={() => choose('denied')}>Reject</button>
+      <button onClick={() => choose('granted')}>Accept</button>
+    </div>
+  )
+}
+
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void
+  }
+}
+```
+
+The example imports `useState` and `useEffect` from `react` and covers analytics only. If your container runs advertising tags, ask for and update the three `ad_*` keys too. You also need a way for visitors to change their choice later.
 
 **Load nothing before consent.** Consent Mode still loads Google's script. If that is not acceptable for you, render the component only after consent has been given, for example:
 
@@ -291,7 +401,7 @@ All options are optional.
 | --- | --- | --- |
 | `access` | `{ create, read, update, delete }` | Overrides the default access rules, key by key, for both collections. |
 | `onChange` | `({ collection, operation, req }) => void \| Promise<void>` | Runs after an entry is created, updated or deleted. |
-| `slugs` | `{ webmasterTools?: string, analytics?: string }` | Custom collection slugs. The helpers follow them. |
+| `slugs` | `{ webmasterTools?: string, analytics?: string, consent?: string }` | Custom slugs for the two collections and the Consent global. The helpers follow them. |
 | `overrides` | `{ webmasterTools?: fn, analytics?: fn }` | Each function receives the collection config and returns the final one. |
 | `protectAdminUsers` | `boolean` | Default `true`. See [Protection of admin accounts](#protection-of-admin-accounts). |
 | `disabled` | `boolean` | Keeps the collections (and the schema), but renders nothing and installs no hooks. |

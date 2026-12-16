@@ -15,6 +15,6 @@ export const WebmasterHead = ({
     {buildTags(data).meta.map(({ name, content }) => (
       <meta content={content} key={`${name}:${content}`} name={name} />
     ))}
-    <GtagScripts consentMode={consentMode} ids={data.analyticsIds} />
+    <GtagScripts consent={data.consent} consentMode={consentMode} ids={data.analyticsIds} />
   </>
 )

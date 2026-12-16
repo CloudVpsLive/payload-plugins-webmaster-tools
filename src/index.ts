@@ -6,6 +6,7 @@ import type { OnChange } from './hooks/onChangeHooks.js'
 import { isAdminSession } from './access/isAdminSession.js'
 import { analyticsCollection } from './collections/analytics.js'
 import { webmasterToolsCollection } from './collections/webmasterTools.js'
+import { consentGlobal } from './globals/consent.js'
 import { blockApiKeyRefresh } from './hooks/blockApiKeyRefresh.js'
 import { onChangeHooks } from './hooks/onChangeHooks.js'
 import { protectAdminUsers } from './hooks/protectAdminUsers.js'
@@ -15,7 +16,7 @@ export { getTrackingData, getTrackingTags } from './getTrackingData.js'
 export { getWebmasterMetadata } from './getWebmasterMetadata.js'
 export type { WebmasterMetadata } from './getWebmasterMetadata.js'
 export type { OnChange } from './hooks/onChangeHooks.js'
-export type { TagOptions, TrackingData, TrackingScript, TrackingTags } from './tags.js'
+export type { ConsentState, TagOptions, TrackingData, TrackingScript, TrackingTags } from './tags.js'
 
 type CollectionKey = 'analytics' | 'webmasterTools'
 
@@ -40,7 +41,7 @@ export type WebmasterToolsPluginOptions = {
    */
   protectAdminUsers?: boolean
   /** Custom collection slugs, e.g. if your app already has an `analytics` collection. */
-  slugs?: Partial<Record<CollectionKey, string>>
+  slugs?: Partial<Record<'consent' | CollectionKey, string>>
 }
 
 export const payloadPluginWebmasterTools =
@@ -116,6 +117,37 @@ export const payloadPluginWebmasterTools =
           })),
       build('webmasterTools', webmasterToolsCollection),
       build('analytics', analyticsCollection),
+    ]
+
+    const consentSlug = slugs.consent ?? consentGlobal.slug
+    config.globals = [
+      ...(config.globals || []),
+      {
+        ...consentGlobal,
+        slug: consentSlug,
+        access: {
+          ...(access.read ? { read: access.read } : {}),
+          update: access.update ?? isAdminSession,
+        },
+        custom: { webmasterToolsPlugin: { disabled, kind: 'consent' } satisfies PluginMarker },
+        hooks:
+          onChange && !disabled
+            ? {
+                afterChange: [
+                  async ({ req }) => {
+                    try {
+                      await onChange({ collection: consentSlug, operation: 'update', req })
+                    } catch (err) {
+                      req.payload.logger.error({
+                        err,
+                        msg: `webmaster-tools: onChange failed after update on "${consentSlug}"`,
+                      })
+                    }
+                  },
+                ],
+              }
+            : {},
+      },
     ]
 
     return config

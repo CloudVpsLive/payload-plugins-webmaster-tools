@@ -1,11 +1,11 @@
 import type { Payload } from 'payload'
 
-import type { TagOptions, TrackingData, TrackingTags } from './tags.js'
+import type { ConsentState, TagOptions, TrackingData, TrackingTags } from './tags.js'
 
 import { normalizeVerificationCode } from './normalize.js'
-import { buildTags } from './tags.js'
+import { buildTags, consentKeys } from './tags.js'
 
-type Kind = 'analytics' | 'webmasterTools'
+type Kind = 'analytics' | 'consent' | 'webmasterTools'
 
 export type PluginMarker = { disabled: boolean; kind: Kind }
 
@@ -68,14 +68,47 @@ export const getAnalyticsIds = async (payload: Payload): Promise<string[]> => {
   ]
 }
 
+/** `undefined` se la gestione manuale dei consensi è spenta. */
+export const getConsent = async (payload: Payload): Promise<ConsentState | undefined> => {
+  const global = payload.config.globals?.find(
+    ({ custom }) => (custom?.webmasterToolsPlugin as PluginMarker | undefined)?.kind === 'consent',
+  )
+
+  if (!global || (global.custom?.webmasterToolsPlugin as PluginMarker).disabled) {
+    return undefined
+  }
+
+  const state = (granted: (key: string) => boolean) =>
+    Object.fromEntries(
+      consentKeys.map((key) => [key, granted(key) ? 'granted' : 'denied']),
+    ) as ConsentState
+
+  try {
+    const doc = (await payload.findGlobal({
+      slug: global.slug,
+      overrideAccess: true,
+    })) as unknown as Record<string, unknown>
+
+    return doc.enabled === true ? state((key) => doc[key] === true) : undefined
+  } catch (err) {
+    payload.logger.error({
+      err,
+      msg: `webmaster-tools: could not read "${global.slug}", rendering analytics with every consent denied`,
+    })
+    // Se non sappiamo cosa ha scelto l'admin, non concediamo nulla
+    return state(() => false)
+  }
+}
+
 /** Valori salvati nel CMS, normalizzati e senza duplicati. Serializzabili. Solo lato server. */
 export const getTrackingData = async (payload: Payload): Promise<TrackingData> => {
-  const [verifications, analyticsIds] = await Promise.all([
+  const [verifications, analyticsIds, consent] = await Promise.all([
     getVerifications(payload),
     getAnalyticsIds(payload),
+    getConsent(payload),
   ])
 
-  return { analyticsIds, verifications }
+  return { analyticsIds, ...(consent ? { consent } : {}), verifications }
 }
 
 /** Come `getTrackingData`, ma già convertito nei tag da inserire nel <head>. Solo lato server. */

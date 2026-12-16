@@ -9,7 +9,7 @@ It lives in the **Webmaster Tools** group of the admin sidebar.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `service` | select | yes | The analytics service. Defaults to Google Analytics. |
-| `trackingId` | text | yes | The measurement ID, for example `G-XXXXXXXXXX`. Validated on save. |
+| `trackingId` | text | yes | A GA4 measurement ID (`G-XXXXXXXXXX`) or a Tag Manager container ID (`GTM-XXXXXXX`). The prefix decides which script is loaded. Validated on save. |
 
 Create one entry per ID. You can add as many as you need.
 
@@ -18,6 +18,7 @@ Create one entry per ID. You can add as many as you need.
 | Service | Output | Guide |
 | --- | --- | --- |
 | Google Analytics (GA4) | `gtag.js` script | [Google Analytics](google-analytics.md) |
+| Google Tag Manager | `gtm.js` script | [Google Tag Manager](google-analytics.md#google-tag-manager) |
 
 ## Loading the scripts
 
@@ -40,6 +41,10 @@ const payload = await getPayload({ config })
 If there are no entries, the component renders nothing.
 
 Without Next.js, `<WebmasterHead>` and `getTrackingTags` provide the same scripts: see [Frontend setup](../../README.md#frontend-setup). For Consent Mode v2, see [Consent and GDPR](../../README.md#consent-and-gdpr).
+
+## Consent
+
+The plugin also adds a **Consent** entry (global `analytics-consent`) to the same menu group, to turn on Consent Mode v2 and grant consents manually. See [Manual consent from the admin panel](../../README.md#manual-consent-from-the-admin-panel-no-cookie-banner-needed).
 
 ## Who can edit
 
