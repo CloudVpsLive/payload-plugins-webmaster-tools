@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { codePreviewField } from '../fields/codePreview.js'
 import { normalizeVerificationCode } from '../normalize.js'
 
 export const webmasterToolsCollection: CollectionConfig = {
@@ -37,6 +38,7 @@ export const webmasterToolsCollection: CollectionConfig = {
           ? true
           : 'Enter a valid verification code: letters, numbers, "-" and "_" only.',
     },
+    codePreviewField('webmasterTools'),
   ],
   labels: {
     plural: 'Webmaster Tools',

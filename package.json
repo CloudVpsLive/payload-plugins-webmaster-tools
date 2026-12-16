@@ -27,6 +27,11 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./client": {
+      "import": "./src/exports/client.ts",
+      "types": "./src/exports/client.ts",
+      "default": "./src/exports/client.ts"
+    },
     "./react": {
       "import": "./src/exports/react.ts",
       "types": "./src/exports/react.ts",
@@ -98,6 +103,7 @@
     "vitest": "4.0.18"
   },
   "peerDependencies": {
+    "@payloadcms/ui": "^3.96.0 || ^4.0.0-beta.14",
     "payload": "^3.96.0 || ^4.0.0-beta.14"
   },
   "engines": {
@@ -110,6 +116,11 @@
         "import": "./dist/index.js",
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./client": {
+        "import": "./dist/exports/client.js",
+        "types": "./dist/exports/client.d.ts",
+        "default": "./dist/exports/client.js"
       },
       "./react": {
         "import": "./dist/exports/react.js",
@@ -133,5 +144,10 @@
     ]
   },
   "registry": "https://registry.npmjs.org/",
-  "dependencies": {}
+  "dependencies": {},
+  "peerDependenciesMeta": {
+    "@payloadcms/ui": {
+      "optional": true
+    }
+  }
 }

@@ -93,8 +93,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'analytics-consent': AnalyticsConsent;
+  };
+  globalsSelect: {
+    'analytics-consent': AnalyticsConsentSelect<false> | AnalyticsConsentSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -156,9 +160,9 @@ export interface Media {
  */
 export interface WebmasterTool {
   id: number;
-  service: 'google';
+  service: 'google' | 'bing';
   /**
-   * Only the "content" value of the meta tag provided by the service (not the whole tag).
+   * The "content" value of the meta tag provided by the service. If you paste the whole tag, the value is extracted on save.
    */
   verificationCode: string;
   updatedAt: string;
@@ -172,7 +176,7 @@ export interface Analytics {
   id: number;
   service: 'google';
   /**
-   * Google Analytics 4 measurement ID, e.g. G-XXXXXXXXXX.
+   * Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Google Tag Manager container ID (GTM-XXXXXXX).
    */
   trackingId: string;
   updatedAt: string;
@@ -397,6 +401,49 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-consent".
+ */
+export interface AnalyticsConsent {
+  id: number;
+  /**
+   * Turns on Google Consent Mode v2. Every consent starts as denied; the ones you tick below are granted to ALL visitors, without asking them. Where consent is required by law (for example in the EU), use a cookie banner instead.
+   */
+  enabled?: boolean | null;
+  /**
+   * Analytics cookies, for example Google Analytics 4.
+   */
+  analytics_storage?: boolean | null;
+  /**
+   * Advertising cookies.
+   */
+  ad_storage?: boolean | null;
+  /**
+   * Sending user data to Google for advertising.
+   */
+  ad_user_data?: boolean | null;
+  /**
+   * Personalized advertising and remarketing.
+   */
+  ad_personalization?: boolean | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "analytics-consent_select".
+ */
+export interface AnalyticsConsentSelect<T extends boolean = true> {
+  enabled?: T;
+  analytics_storage?: T;
+  ad_storage?: T;
+  ad_user_data?: T;
+  ad_personalization?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

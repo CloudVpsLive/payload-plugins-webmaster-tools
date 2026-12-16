@@ -1,5 +1,6 @@
 import type { Field, GlobalConfig } from 'payload'
 
+import { codePreviewField } from '../fields/codePreview.js'
 import { consentKeys } from '../tags.js'
 
 const labels: Record<(typeof consentKeys)[number], [string, string]> = {
@@ -37,6 +38,7 @@ export const consentGlobal: GlobalConfig = {
         label: labels[name][0],
       }),
     ),
+    codePreviewField('consent'),
   ],
   label: 'Consent',
 }

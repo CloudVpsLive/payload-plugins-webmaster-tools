@@ -11,6 +11,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-Source_code-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/CloudVpsLive/payload-plugins-webmaster-tools)
 [![Website](https://img.shields.io/badge/Website-cloudvps.live-2563eb?style=for-the-badge)](https://cloudvps.live)
 [![Reddit](https://img.shields.io/badge/Reddit-Join_r%2Fcloudvps__live-FF4500?style=for-the-badge&logo=reddit&logoColor=white)](https://www.reddit.com/r/cloudvps_live/)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/cloudvps)
 
 Verify your site with search engines and add analytics to it, straight from the [Payload CMS](https://payloadcms.com) admin panel. Paste the code, save, and your site picks it up.
 
@@ -96,6 +97,12 @@ The plugin adds two collections and one global, so the schema changes.
 
 ```sh
 pnpm payload generate:types
+```
+
+The admin screens of the plugin include a code preview component, so regenerate the admin import map too (also after upgrading the plugin):
+
+```sh
+pnpm payload generate:importmap
 ```
 
 ### 5. Add the tags to your frontend

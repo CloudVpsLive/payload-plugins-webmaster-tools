@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { codePreviewField } from '../fields/codePreview.js'
+
 export const analyticsCollection: CollectionConfig = {
   slug: 'analytics',
   admin: {
@@ -30,6 +32,7 @@ export const analyticsCollection: CollectionConfig = {
           ? true
           : 'Enter a valid ID, e.g. G-XXXXXXXXXX or GTM-XXXXXXX.',
     },
+    codePreviewField('analytics'),
   ],
   labels: {
     plural: 'Analytics',
