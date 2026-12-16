@@ -1,6 +1,6 @@
 {
   "name": "payload-plugin-webmaster-tools",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Google Search Console and Bing Webmaster Tools verification, and Google Analytics, for Payload CMS",
   "keywords": [
     "payload",
@@ -144,7 +144,6 @@
     ]
   },
   "registry": "https://registry.npmjs.org/",
-  "dependencies": {},
   "peerDependenciesMeta": {
     "@payloadcms/ui": {
       "optional": true
